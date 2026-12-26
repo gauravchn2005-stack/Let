@@ -1,0 +1,256 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Shared Primitives ─────────────────────────────────────────
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function hasValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function hasValidBoundedStringList(data, field, maxLen) {
+      return data[field] is list
+        && data[field].size() <= maxLen
+        && (data[field].size() == 0 || data[field][0] is string);
+    }
+
+    // ── Validation Blueprints ─────────────────────────────────────
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'theme', 'language', 'textSize', 'aiQuality',
+          'defaultExamMode', 'autoSubmitOnTimeout', 'soundAlerts',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'theme', 'language', 'textSize',
+          'aiQuality', 'defaultExamMode', 'autoSubmitOnTimeout',
+          'soundAlerts', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && hasValidOptionalString(data, 'displayName', 80)
+        && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 40
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 40
+        && data.textSize is string && data.textSize in ['standard', 'comfortable', 'large']
+        && data.aiQuality is string && data.aiQuality in ['fast', 'best']
+        && data.defaultExamMode is string && data.defaultExamMode in ['exam', 'practice']
+        && data.autoSubmitOnTimeout is bool
+        && data.soundAlerts is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$')
+        && hasValidOptionalString(data, 'displayName', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyItem(data, userId, itemId) {
+      return data.keys().hasAll(['ownerId', 'itemId', 'kind', 'title', 'payload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'itemId', 'kind', 'title', 'payload', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.itemId is string
+        && data.itemId == itemId
+        && isValidId(data.itemId)
+        && data.kind is string
+        && data.kind in ['quiz', 'note', 'mock', 'pyq', 'class', 'diagram', 'video', 'iq_puzzle']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.payload is map && data.payload.keys().size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoginEvent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'event', 'device', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'event', 'device', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.event is string && data.event in ['google_login', 'google_logout']
+        && data.device is string && data.device.size() >= 1 && data.device.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidIqProgress(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'streak', 'bestStreak', 'totalPoints',
+          'bestSprintPct', 'solvedIds', 'correctIds', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'streak', 'bestStreak', 'totalPoints',
+          'bestSprintPct', 'solvedIds', 'correctIds', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.streak is number && data.streak >= 0 && data.streak <= 10000
+        && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 1000000
+        && data.bestSprintPct is number && data.bestSprintPct >= 0 && data.bestSprintPct <= 100
+        && hasValidBoundedStringList(data, 'solvedIds', 200)
+        && hasValidBoundedStringList(data, 'correctIds', 200)
+        && data.updatedAt is timestamp;
+    }
+
+    // ── /users/{userId} ───────────────────────────────────────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'theme', 'language', 'textSize', 'aiQuality',
+          'defaultExamMode', 'autoSubmitOnTimeout', 'soundAlerts', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Isolated PII doc (email only accessible by owner)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'info';
+      }
+
+      // Saved study items subcollection (quiz, note, mock, pyq, class, diagram, video, iq_puzzle)
+      match /studyItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidStudyItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidStudyItem(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().itemId == existing().itemId
+          && incoming().kind == existing().kind
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'payload', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      // Append-only login/logout history events
+      match /loginEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(eventId)
+          && isValidLoginEvent(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+
+      // Synced IQ Puzzles progress summary
+      match /iqProgress/{docId} {
+        allow get: if isValidId(userId) && docId == 'summary' && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'summary'
+          && isValidIqProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'summary'
+          && isValidIqProgress(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'streak', 'bestStreak', 'totalPoints', 'bestSprintPct',
+            'solvedIds', 'correctIds', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'summary';
+      }
+    }
+  }
+}

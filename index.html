@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="google-adsense-account" content="ca-pub-4080835291037953" />
+    <title>Notes to Quiz</title>
+    <meta
+      name="description"
+      content="Turn pasted notes or photos of your notes into multiple-choice quizzes and flashcards."
+    />
+    <meta property="og:title" content="Notes to Quiz" />
+    <meta
+      property="og:description"
+      content="Turn pasted notes or photos of your notes into multiple-choice quizzes and flashcards."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('notes-to-quiz-theme') || 'midnight-scholar';
+          var lightThemes = ['paper-ink', 'cozy-cat', 'cute-pastel', 'matcha-calm', 'ocean-breeze'];
+          if (lightThemes.indexOf(saved) >= 0) {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          document.documentElement.dataset.theme = saved;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

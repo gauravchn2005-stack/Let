@@ -1,0 +1,6 @@
+{
+  "name": "Notes to Quiz",
+  "description": "Turn pasted notes or photos of your notes into multiple-choice quizzes and flashcards.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

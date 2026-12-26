@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user study preferences synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional display name."
+        },
+        "theme": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Active theme ID."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Preferred study language."
+        },
+        "textSize": {
+          "type": "string",
+          "enum": ["standard", "comfortable", "large"],
+          "description": "Preferred font scale."
+        },
+        "aiQuality": {
+          "type": "string",
+          "enum": ["fast", "best"],
+          "description": "Preferred AI quality mode."
+        },
+        "defaultExamMode": {
+          "type": "string",
+          "enum": ["exam", "practice"],
+          "description": "Preferred mock test mode."
+        },
+        "autoSubmitOnTimeout": {
+          "type": "boolean",
+          "description": "Auto-submit mock tests when timer ends."
+        },
+        "soundAlerts": {
+          "type": "boolean",
+          "description": "Enable subtle exam alerts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last preference update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "theme",
+        "language",
+        "textSize",
+        "aiQuality",
+        "defaultExamMode",
+        "autoSubmitOnTimeout",
+        "soundAlerts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing the authenticated user's email address.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "StudyItem": {
+      "title": "StudyItem",
+      "description": "Saved user study record (quiz, note, mock attempt, PYQ paper, class, diagram, video, or custom IQ puzzle).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["quiz", "note", "mock", "pyq", "class", "diagram", "video", "iq_puzzle"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured document fields (native Firestore map, no base64 images)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "itemId", "kind", "title", "payload", "createdAt", "updatedAt"]
+    },
+    "LoginEvent": {
+      "title": "LoginEvent",
+      "description": "Append-only sign-in and sign-out audit event for the user's account history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "event": {
+          "type": "string",
+          "enum": ["google_login", "google_logout"]
+        },
+        "device": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "event", "device", "createdAt"]
+    },
+    "IqProgressSummary": {
+      "title": "IqProgressSummary",
+      "description": "Compact IQ Puzzles progress record synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "bestStreak": {
+          "type": "number"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "bestSprintPct": {
+          "type": "number"
+        },
+        "solvedIds": {
+          "type": "array"
+        },
+        "correctIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "streak",
+        "bestStreak",
+        "totalPoints",
+        "bestSprintPct",
+        "solvedIds",
+        "correctIds",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only study preferences and display settings."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateInfo" },
+      "description": "Owner-only isolated PII document (docId must be 'info')."
+    },
+    "/users/{userId}/studyItems/{itemId}": {
+      "schema": { "$ref": "StudyItem" },
+      "description": "Owner-only saved quizzes, notes, mock attempts, PYQs, classes, diagrams, videos, and custom puzzles."
+    },
+    "/users/{userId}/loginEvents/{eventId}": {
+      "schema": { "$ref": "LoginEvent" },
+      "description": "Owner-only append-only login/logout history events."
+    },
+    "/users/{userId}/iqProgress/{docId}": {
+      "schema": { "$ref": "IqProgressSummary" },
+      "description": "Owner-only IQ Arena summary progress (docId must be 'summary')."
+    }
+  }
+}
